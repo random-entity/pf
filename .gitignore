@@ -5,3 +5,26 @@ dist
 vite.out
 .vs/
 .claude/
+
+# AI assistant files (instructions, settings, local state)
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+AGENTS.override.md
+AGENT.md
+GEMINI.md
+.agent/
+.agents/
+.codex/
+.cursor/
+.cursorrules
+.cursorignore
+.gemini/
+.windsurf/
+.windsurfrules
+.clinerules
+.aider*
+.mcp.json
+.github/copilot-instructions.md
+.github/instructions/
+.github/prompts/
