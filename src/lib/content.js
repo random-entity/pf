@@ -72,7 +72,8 @@ export const works = Object.entries(files)
   })
   .sort((a, b) => a.slug.localeCompare(b.slug));
 
-export const bySlug = Object.fromEntries(
+// Null-prototype, so a URL like `#/constructor` can't hit an inherited member.
+export const bySlug = Object.assign(Object.create(null), Object.fromEntries(
   works.flatMap((w) => {
     const legacyDir = w.data.type === 'Module' ? 'modules' : 'works';
     return [
@@ -81,7 +82,7 @@ export const bySlug = Object.fromEntries(
       [`${legacyDir}/${w.name}`, w],
     ];
   }),
-);
+));
 
 // Resolve a wikilink target to a work's slug. Matches by exact slug,
 // by trailing path segment, or by basename (case-insensitive).

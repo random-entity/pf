@@ -62,6 +62,17 @@ export const FRONTMATTER_ORDER = [
   'source',
 ];
 
+// Comparator for root frontmatter keys in FRONTMATTER_ORDER. Shared by the
+// Properties block and the property search, whose occurrence ranks must agree.
+export function compareFrontmatterKeys(a, b) {
+  const ia = FRONTMATTER_ORDER.indexOf(a)
+  const ib = FRONTMATTER_ORDER.indexOf(b)
+  const ra = ia === -1 ? Infinity : ia
+  const rb = ib === -1 ? Infinity : ib
+  if (ra !== rb) return ra - rb
+  return a.localeCompare(b)
+}
+
 export const PROPERTY_SCHEMA = {
   // title is the page heading; it is excluded from the Properties block and its
   // sort is handled by the synthetic TITLE_SORT facet. Listed here only so its

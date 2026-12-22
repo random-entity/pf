@@ -167,7 +167,8 @@ function splitLeadImages(body) {
 // by concatenating every text node (so a match spanning element boundaries,
 // e.g. across a bold span or footnote ref, is still found) and mapping the
 // char offset back to (node, offset). No DOM mutation.
-function buildRange(container, query, occ) {
+// `skip` is a selector for elements whose text is not part of the searched text.
+function buildRange(container, query, occ, skip) {
   const q = (query || '').toLowerCase()
   if (!q || !container) return null
 
@@ -176,6 +177,7 @@ function buildRange(container, query, occ) {
   let node
   let total = 0
   while ((node = walker.nextNode())) {
+    if (skip && node.parentElement.closest(skip)) continue
     const len = node.textContent.length
     if (len) segs.push({ node, from: total, to: total + len })
     total += len
@@ -207,13 +209,24 @@ function buildRange(container, query, occ) {
   return { range, el: startSeg.node.parentElement }
 }
 
+// Search-jump nonces (`state._t`) whose language switch / scroll already ran. The
+// state stays on the history entry, so without this a later language change, a
+// Back navigation or a reload would replay the jump and force its language.
+const langApplied = new Set()
+const jumped = new Set()
+const restoredNonce = window.history.state?.usr?._t // present only after a reload
+if (restoredNonce) {
+  langApplied.add(restoredNonce)
+  jumped.add(restoredNonce)
+}
+
 export default function WorkPage() {
   const { lang, t, setLang } = useLang()
   const { setPageTitle, titleSlot } = useOutletContext()
   const params = useParams()
-  const slug = decodeURI(params['*'] || '')
+  const slug = params['*'] || '' // already URI-decoded by the router
   const work = bySlug[slug]
-  const { hash, state } = useLocation()
+  const { hash, state, key: locationKey } = useLocation()
   const plan = useMemo(
     () => footnotePlan(work?.data, work?.body, lang),
     [work, lang],
@@ -240,14 +253,16 @@ export default function WorkPage() {
     return () => setPageTitle('')
   }, [setPageTitle])
 
-  // Heading deep-link via URL hash.
+  // Heading deep-link via URL hash. Keyed on the location, so clicking the same
+  // outline entry again scrolls again.
   useEffect(() => {
-    if (state?.jumpTo) return
+    if (state?.jumpTo || state?.jumpPropTo) return
     if (!hash) { window.scrollTo(0, 0); return }
-    const id = decodeURIComponent(hash.replace(/^#/, ''))
+    let id = hash.replace(/^#/, '')
+    try { id = decodeURIComponent(id) } catch { /* malformed: use as is */ }
     const el = document.getElementById(id)
     if (el) scrollToElement(el, { block: 'start' })
-  }, [hash, slug, lang, state?.jumpTo])
+  }, [hash, slug, lang, locationKey, state?.jumpTo, state?.jumpPropTo])
 
   // Snippet jump. state = { jumpTo?, jumpOcc?, jumpLang?, jumpPropTo?, jumpPropOcc?, _t }.
   // jumpTo/jumpOcc target the article body; jumpPropTo/jumpPropOcc target the
@@ -256,9 +271,15 @@ export default function WorkPage() {
     const { jumpTo, jumpPropTo, jumpLang, jumpOcc, jumpPropOcc } = state || {}
     if (!jumpTo && !jumpPropTo && !jumpLang) return
 
-    // Switch language first; the effect re-runs after the re-render.
-    if (jumpLang && jumpLang !== lang) { setLang(jumpLang); return }
-    if (!jumpTo && !jumpPropTo) return
+    // Switch language first (once); the effect re-runs after the re-render. If the
+    // user has since picked another language, leave it alone.
+    const firstRun = !langApplied.has(state._t)
+    langApplied.add(state._t)
+    if (jumpLang && jumpLang !== lang) {
+      if (firstRun) setLang(jumpLang)
+      return
+    }
+    if ((!jumpTo && !jumpPropTo) || jumped.has(state._t)) return
 
     const isProp = !!jumpPropTo
     const term = isProp ? jumpPropTo : jumpTo
@@ -269,9 +290,10 @@ export default function WorkPage() {
     let imgCleanup
 
     const jump = () => {
+      jumped.add(state._t)
       const container = document.querySelector(isProp ? '.properties' : '.article:not(.lead-media)')
       if (!container) return
-      const built = buildRange(container, term, occ)
+      const built = buildRange(container, term, occ, isProp ? '.prop > .key, sup' : undefined)
       if (!built) return
       const { range, el } = built
 

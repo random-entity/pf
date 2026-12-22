@@ -1,9 +1,5 @@
 import { useEffect, useState } from 'react'
-import { scrollToElement } from '../lib/jump.js'
-
-// Height of the sticky topbar (matches --topbar-height); the pinned stack sits
-// just below it, so a heading is "current" once it scrolls under that line.
-const TOPBAR = 40
+import { scrollToElement, headingPath, headingPinTop, visibleHeadings } from '../lib/jump.js'
 
 // Read a heading's text WITHOUT the injected collapse marker (`▾ ##`), which
 // Markdown.jsx prepends as a `.md-heading-marker` button after render.
@@ -33,32 +29,23 @@ export default function HeadingStack() {
     const update = () => {
       raf = 0
       // Visible headings in document order (skip ones inside collapsed sections).
-      const headings = [...root.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(
-        (h) => !h.hidden && h.offsetParent !== null,
-      )
+      const headings = visibleHeadings(root)
       if (!headings.length) return setChain([])
 
-      const threshold = TOPBAR + 1
-      // The current heading = the last one whose top has reached the pin line.
+      // The current heading = the last one whose top has reached its pin slot
+      // (+2px tolerance for fractional scroll positions).
       let activeIdx = -1
       for (let i = 0; i < headings.length; i++) {
-        if (headings[i].getBoundingClientRect().top <= threshold) activeIdx = i
+        if (headings[i].getBoundingClientRect().top <= headingPinTop(headings, i) + 2) activeIdx = i
         else break
       }
       if (activeIdx === -1) return setChain([])
 
-      // Walk back from the current heading collecting strictly-shallower
-      // ancestors → the nested path (root … current).
-      const out = []
-      let level = Infinity
-      for (let i = activeIdx; i >= 0; i--) {
-        const l = Number(headings[i].tagName[1])
-        if (l < level) {
-          out.unshift({ id: headings[i].id, text: headingText(headings[i]), level: l })
-          level = l
-          if (l === 1) break
-        }
-      }
+      const out = headingPath(headings, activeIdx).map((h) => ({
+        id: h.id,
+        text: headingText(h),
+        level: Number(h.tagName[1]),
+      }))
       setChain((prev) =>
         prev.length === out.length && prev.every((p, i) => p.id === out[i].id && p.text === out[i].text)
           ? prev

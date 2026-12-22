@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useLang } from './i18n.jsx';
 import Sidebar from './components/Sidebar.jsx';
 
@@ -13,6 +13,14 @@ export default function App() {
   // carry footnote superscripts rendered/numbered by WorkPage's own subtree).
   const [titleSlot, setTitleSlot] = useState(null);
   const [open, setOpen] = useState(false);
+  // Close the (mobile) menu on every navigation. Done during render, not in an
+  // effect, so the page's own scroll effects already measure the closed layout.
+  const { key: locationKey } = useLocation();
+  const [menuKey, setMenuKey] = useState(locationKey);
+  if (menuKey !== locationKey) {
+    setMenuKey(locationKey);
+    setOpen(false);
+  }
   const [width, setWidth] = useState(() => {
     const saved = Number(localStorage.getItem('sidebarWidth'));
     return saved >= MIN_W && saved <= MAX_W ? saved : 280;

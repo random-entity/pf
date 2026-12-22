@@ -18,7 +18,7 @@ import {
   parseDateRange,
   unitForPath,
 } from '../lib/properties.js'
-import { typeForPath, labelForPath, FRONTMATTER_ORDER } from '../lib/schema.js'
+import { typeForPath, labelForPath, compareFrontmatterKeys } from '../lib/schema.js'
 import { jumpToFootnoteDef } from '../lib/jump.js'
 import { useFilters } from '../filters.jsx'
 
@@ -316,14 +316,7 @@ export default function Properties({ data, resolveUrl }) {
   const { propLabel } = useLang()
   const entries = Object.entries(data)
     .filter(([k]) => k !== 'title')
-    .sort(([a], [b]) => {
-      const ia = FRONTMATTER_ORDER.indexOf(a)
-      const ib = FRONTMATTER_ORDER.indexOf(b)
-      const ra = ia === -1 ? Infinity : ia
-      const rb = ib === -1 ? Infinity : ib
-      if (ra !== rb) return ra - rb
-      return a.localeCompare(b)
-    })
+    .sort(([a], [b]) => compareFrontmatterKeys(a, b))
   if (entries.length === 0) return null
 
   return (

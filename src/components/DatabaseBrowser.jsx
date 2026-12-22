@@ -326,6 +326,9 @@ export default function DatabaseBrowser() {
     for (const a of results) {
       const raws = valuesAtPath(a.data, group)
       const vals = raws.length ? raws : [null]
+      // A work with several values under one label (e.g. two releases in the
+      // same year) is listed once per group.
+      const labels = new Set()
       for (const one of vals) {
         let label
         if (one == null) {
@@ -337,6 +340,9 @@ export default function DatabaseBrowser() {
         } else {
           label = labelOf(one, lang)
         }
+        labels.add(label)
+      }
+      for (const label of labels) {
         if (!map.has(label)) map.set(label, [])
         map.get(label).push(a)
       }

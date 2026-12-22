@@ -1,6 +1,6 @@
 import { LANGS } from '../i18n.jsx';
 import { pickLanguage } from './markdown.js';
-import { labelForPath } from './schema.js';
+import { labelForPath, compareFrontmatterKeys } from './schema.js';
 import { titleForTarget } from './content.js';
 
 // Detect a localized object {en?, ko?, ja?} — all keys must be language codes.
@@ -52,7 +52,9 @@ function extractPropText(data, lang) {
     if (typeof value === 'string') parts.push(stripMd(value, lang));
   }
 
-  for (const [key, val] of Object.entries(data)) {
+  // Same key order as the rendered Properties block, so `occ` ranks line up.
+  const entries = Object.entries(data).sort(([a], [b]) => compareFrontmatterKeys(a, b));
+  for (const [key, val] of entries) {
     if (key === 'title') continue; // searched via the title mechanism
     // Generic walk handles releases too: it descends the array of release
     // objects and collects event / venue / version strings (Date values for
@@ -68,7 +70,10 @@ function stripMd(text, lang = 'en') {
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     // wikilinks → visible text: alias, else the referenced page's title, else target
     .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, t, a) => a?.trim() || titleForTarget(t, lang) || t)
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    // Footnote defs/refs go before links: a [^ref] inside link text has a "]".
+    .replace(/\[\^[^\]]+\]:[^\n]*/g, '')
+    .replace(/\[\^[^\]]+\]/g, '')
+    .replace(/\[([^\]]+)\](?:\([^)]*\))+/g, '$1') // incl. [text](url1)(url2)
     .replace(/\*\*(.+?)\*\*/gs, '$1')
     .replace(/\*(.+?)\*/gs, '$1')
     .replace(/`(.+?)`/g, '$1')
@@ -76,8 +81,6 @@ function stripMd(text, lang = 'en') {
     .replace(/^[-*]\s+/gm, '')
     .replace(/:::\s*\w*/g, '')
     .replace(/^\(\^[A-Za-z0-9_-]+\):.*$/gm, '') // URL-map definition lines
-    .replace(/\[\^[^\]]+\]:[^\n]*/g, '')
-    .replace(/\[\^[^\]]+\]/g, '')
     .replace(/\n{2,}/g, ' ')
     .replace(/\n/g, ' ')
     .replace(/\s{2,}/g, ' ')

@@ -47,12 +47,13 @@ const wikiLinkText = (s, lang = 'en') =>
   String(s).replace(WIKILINK_RE, (_, t, a) => a?.trim() || titleForTarget(t, lang) || t.trim());
 
 // Language-independent identity for an enum value, so the same value groups
-// across works and survives language switches.
+// across works and survives language switches. Link targets are annotations, not
+// identity: "[Processing](^processing)" and "Processing" are the same value.
 export function canonicalOf(v) {
   if (v == null) return '';
   if (v instanceof Date) return v.toISOString();
-  if (isLocalized(v)) return wikiLinkText(stripFootnotes(loc(v, 'en') || ''), 'en');
-  return wikiLinkText(stripFootnotes(String(v)), 'en');
+  const s = isLocalized(v) ? loc(v, 'en') : String(v);
+  return stripMdLink(wikiLinkText(stripFootnotes(s), 'en'));
 }
 
 // Strip markdown link syntax from a string, returning just the display text.

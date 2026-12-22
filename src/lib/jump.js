@@ -10,8 +10,51 @@ const EL_CLASS = 'jump-highlight'
 // Distinct highlight for the specific return arrow matching a forward jump, so it
 // reads apart from the (yellow) text highlight it sits inside.
 const ARROW_CLASS = 'jump-highlight-arrow'
-// Height of the sticky topbar, so `block:'start'` targets clear it.
-const TOPBAR = 48
+// Height of the sticky topbar (matches --topbar-height).
+const TOPBAR = 40
+// Geometry of the pinned heading stack (.heading-stack): top padding, row pitch.
+const STACK_PAD = 5
+const STACK_ROW = 20
+
+// The nested path (shallowest first) ending at headings[idx]: walk back
+// collecting strictly-shallower ancestors.
+export function headingPath(headings, idx) {
+  const out = []
+  let level = Infinity
+  for (let i = idx; i >= 0 && level > 1; i--) {
+    const l = Number(headings[i].tagName[1])
+    if (l < level) {
+      out.unshift(headings[i])
+      level = l
+    }
+  }
+  return out
+}
+
+// Headings of a rendered body in document order, minus those in collapsed sections.
+export function visibleHeadings(root) {
+  return [...root.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(
+    (h) => !h.hidden && h.offsetParent !== null,
+  )
+}
+
+// Viewport y at which a heading becomes the current one: the slot of its own
+// crumb in the pinned stack, below its ancestors' crumbs. Heading jumps land
+// here too, so the crumb replaces the heading and its content stays uncovered.
+export function headingPinTop(headings, idx) {
+  return TOPBAR + STACK_PAD + (headingPath(headings, idx).length - 1) * STACK_ROW
+}
+
+// Where a `block:'start'` target should land.
+function startOffset(el) {
+  const root = el.closest('.markdown-render')
+  if (root && /^H[1-6]$/.test(el.tagName)) {
+    const headings = visibleHeadings(root)
+    const idx = headings.indexOf(el)
+    if (idx !== -1) return headingPinTop(headings, idx)
+  }
+  return TOPBAR + 8
+}
 
 let activeEls = [] // [{ el, cls }]
 let outsideClickInstalled = false
@@ -100,7 +143,7 @@ export function scrollToElement(el, { block = 'center', duration = 420 } = {}) {
   const startY = (document.scrollingElement || document.documentElement).scrollTop
 
   let targetY
-  if (block === 'start') targetY = startY + rect.top - TOPBAR
+  if (block === 'start') targetY = startY + rect.top - startOffset(el)
   else if (block === 'end') targetY = startY + rect.bottom - vh + 16
   else targetY = startY + rect.top - vh / 2 + rect.height / 2
 

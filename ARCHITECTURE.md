@@ -139,7 +139,8 @@ and `Properties` via the same `indexOf`/`Infinity`/`localeCompare` comparator.
    - `rangeMatchesFacet` — date: any interval overlaps `[min,max]`; numeric: any
      value in `[min,max]`.
    - `hasValueAtPath`, `valuesCanCoexist`.
-   - `canonicalOf` (language-stable id), `labelOf` (localized display, strips
+   - `canonicalOf` (language-stable id; link targets are stripped, so
+     `[Processing](^processing)` and `Processing` are one value), `labelOf` (localized display, strips
      `[text](url)`), `parseDateRange`, `formatDate`, `durationSeconds` /
      `formatDuration`, `unitForPath`.
 
@@ -476,6 +477,10 @@ All in-page navigation funnels through `jump.js` so behavior is uniform:
   plus `jumpLang` — and `WorkPage` builds a DOM `Range` over the `occ`-th
   occurrence (`buildRange`, concatenating text nodes so a match spanning element
   boundaries is still found) and highlights it via the Custom Highlight API.
+  Each jump (and its language switch) runs once per click, so changing language,
+  going Back, or reloading afterwards does not replay it.
+- **Headings.** Heading jumps land on the heading's own slot in the pinned
+  `HeadingStack` (`headingPinTop`), the same line at which it becomes current.
 
 `FootnotePreview.jsx` (mounted once in `main.jsx`) additionally shows a small
 hover popup previewing a footnote's definition when any footnote ref is hovered.
